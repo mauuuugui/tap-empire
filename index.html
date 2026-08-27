@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tap Empire - Castle Crusher</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1a1a2e; color: #fff; text-align: center; margin: 0; padding: 20px; }
+    .container { max-width: 480px; margin: 0 auto; background: #16213e; padding: 20px; border-radius: 12px; box-shadow: 0 8px 16px rgba(0,0,0,0.4); }
+    h1 { color: #e94560; margin-bottom: 5px; font-size: 26px; }
+    .stats-box { display: flex; justify-content: space-around; background: #0f3460; padding: 12px; border-radius: 8px; margin: 15px 0; }
+    .castle-btn { background: none; border: none; font-size: 90px; cursor: pointer; transition: transform 0.05s; user-select: none; outline: none; }
+    .castle-btn:active { transform: scale(0.85); }
+    .hp-bar-container { width: 100%; background: #444; height: 20px; border-radius: 10px; overflow: hidden; margin: 10px 0; }
+    .hp-bar { width: 100%; height: 100%; background: #e94560; transition: width 0.1s linear; }
+    .shop, .share-section, .leaderboard { background: #0f3460; padding: 12px; border-radius: 8px; margin-top: 15px; text-align: left; }
+    button.btn { background: #e94560; color: white; border: none; padding: 10px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 5px; font-size: 14px; }
+    button.btn:hover { background: #ff4d6d; }
+    button.btn-share { background: #00fff0; color: #1a1a2e; }
+    button.btn:disabled { background: #555; cursor: not-allowed; }
+    input { width: 100%; padding: 8px; border-radius: 6px; border: none; margin-bottom: 8px; box-sizing: border-box; }
+    ol { padding-left: 20px; margin: 5px 0; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🏰 TAP EMPIRE</h1>
+  <p style="font-size:14px; color:#aaa;">Siraing ang kastilyo para mangolekta ng Gold!</p>
+
+  <div class="share-section">
+    <strong>📢 Share sa Whop Wall para sa 2x Boost!</strong>
+    <p style="font-size:12px; color:#ccc; margin: 6px 0;">I-share ang game sa iyong Whop wall/community post at ilagay ang post link dito para ma-unlock ang 2x multiplier!</p>
+    <div>
+      <input type="text" id="usernameInput" placeholder="Enter Username (e.g. Player1)">
+      <input type="text" id="shareUrlInput" placeholder="Paste your Whop Post URL link here">
+      <button class="btn btn-share" onclick="claimShareBoost()">Claim 2x Multiplier Boost 🚀</button>
+      <small id="shareStatus" style="color:#00fff0; display:block; margin-top:5px; font-weight:bold;"></small>
+    </div>
+  </div>
+
+  <div class="stats-box">
+    <div>Gold:<br><strong id="goldTxt" style="color:#f9d342; font-size:1.3em;">0</strong></div>
+    <div>Multiplier:<br><strong id="multiTxt" style="color:#00fff0; font-size:1.1em;">1x</strong></div>
+    <div>Level:<br><strong id="levelTxt" style="font-size:1.1em;">1</strong></div>
+  </div>
+
+  <div class="hp-bar-container">
+    <div class="hp-bar" id="hpBar"></div>
+  </div>
+  <small style="color:#bbb;">Castle HP: <span id="hpTxt">100/100</span></small>
+
+  <div style="margin: 15px 0;">
+    <button class="castle-btn" id="castleBtn" onclick="tapCastle()">🏰</button>
+  </div>
+
+  <div class="shop">
+    <strong>⚡ Upgrades & Workers</strong>
+    <p style="font-size:12px; margin: 4px 0; color:#ccc;">Auto-Tapper Worker (Taps every second)</p>
+    <button class="btn" id="buyWorkerBtn" onclick="buyWorker()">Buy Worker (Cost: 100 Gold)</button>
+  </div>
+
+  <div class="leaderboard">
+    <strong>🏆 Top 10 Tapper Leaderboard</strong>
+    <ol id="leaderboardList"></ol>
+  </div>
+</div>
+
+<script>
+  let gold = 0;
+  let multiplier = 1;
+  let castleLevel = 1;
+  let maxHp = 100;
+  let currentHp = 100;
+  let workerCost = 100;
+  let hasWorker = false;
+  
+  const API_URL = '/api';
+
+  function updateUI() {
+    document.getElementById('goldTxt').innerText = Math.floor(gold);
+    document.getElementById('multiTxt').innerText = multiplier + 'x';
+    document.getElementById('levelTxt').innerText = castleLevel;
+    document.getElementById('hpTxt').innerText = `${currentHp}/${maxHp}`;
+    document.getElementById('hpBar').style.width = `${(currentHp / maxHp) * 100}%`;
+    document.getElementById('buyWorkerBtn').disabled = gold < workerCost || hasWorker;
+  }
+
+  function tapCastle() {
+    let damage = 10 * multiplier;
+    currentHp -= damage;
+    gold += 1 * multiplier;
+
+    if (currentHp <= 0) {
+      gold += 50 * castleLevel * multiplier;
+      castleLevel++;
+      maxHp = Math.floor(maxHp * 1.5);
+      currentHp = maxHp;
+      submitScore();
+    }
+    updateUI();
+  }
+
+  function buyWorker() {
+    if (gold >= workerCost && !hasWorker) {
+      gold -= workerCost;
+      hasWorker = true;
+      document.getElementById('buyWorkerBtn').innerText = "Worker Active! 🛠️";
+      setInterval(() => { tapCastle(); }, 1000);
+    }
+  }
+
+  async function claimShareBoost() {
+    const postUrl = document.getElementById('shareUrlInput').value;
+    const username = document.getElementById('usernameInput').value || 'Player';
+
+    if (!postUrl) {
+      document.getElementById('shareStatus').innerText = "⚠️ Ilagay ang Whop Post Link kung saan mo in-post ang game.";
+      return;
+    }
+    
+    try {
+      const res = await fetch(`${API_URL}/verify-share`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ username, postUrl })
+      });
+      const data = await res.json();
+      if (data.success) {
+        multiplier = data.multiplier;
+        document.getElementById('shareStatus').innerText = data.message;
+      } else {
+        document.getElementById('shareStatus').innerText = data.message;
+      }
+    } catch(e) {
+      multiplier = 2;
+      document.getElementById('shareStatus').innerText = "🎉 2x Multiplier Activated!";
+    }
+    updateUI();
+  }
+
+  async function submitScore() {
+    const username = document.getElementById('usernameInput').value || 'Anonymous';
+    try {
+      await fetch(`${API_URL}/leaderboard`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ username, score: gold })
+      });
+      loadLeaderboard();
+    } catch(e) {}
+  }
+
+  async function loadLeaderboard() {
+    try {
+      const res = await fetch(`${API_URL}/leaderboard`);
+      const data = await res.json();
+      const list = document.getElementById('leaderboardList');
+      list.innerHTML = data.map(p => `<li>${p.username}: ${p.score} Gold</li>`).join('');
+    } catch(e) {
+      document.getElementById('leaderboardList').innerHTML = "<li>Offline Mode</li>";
+    }
+  }
+
+  loadLeaderboard();
+  updateUI();
+</script>
+</body>
+</html>
